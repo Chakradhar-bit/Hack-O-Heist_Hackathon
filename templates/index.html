@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartTrack - AI Attendance</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div class="container">
+                <header class="header">
+                    <h1>SmartTrack</h1>
+                    <a href="/dashboard" class="btn primary" style="float:right;margin-top:-32px;">Dashboard</a>
+                    <div class="subtitle">Attendance & QR Management</div>
+                </header>
+
+        <main class="main-grid">
+            <section class="card admin-card">
+                <h2>Admin Access</h2>
+                <p>Login to access admin features</p>
+                <button class="btn primary" onclick="window.showLoginModal(true)" style="width:100%">Admin Login</button>
+            </section>
+            <section class="card camera-card">
+                <h2>Camera</h2>
+                <div class="video-wrap">
+                    <video id="video" autoplay muted playsinline></video>
+                    <canvas id="canvas" style="display:none;"></canvas>
+                </div>
+                <div class="controls">
+                    <button class="btn primary" onclick="markIn()">Mark IN</button>
+                    <button class="btn outline" onclick="markOut()">Mark OUT</button>
+                </div>
+                <div class="upload-fallback" style="margin-top:12px;display:flex;gap:8px;align-items:center;justify-content:center">
+                    <input id="uploadImage" type="file" accept="image/*">
+                    <button class="btn" id="uploadIn">Upload & Mark IN</button>
+                    <button class="btn" id="uploadOut">Upload & Mark OUT</button>
+                </div>
+            </section>
+
+            <section class="card qr-card">
+                <h2>QR / Manual</h2>
+                <p>Enter QR payload or student ID</p>
+                <div class="qr-input">
+                    <input type="text" id="qrInput" placeholder="Enter QR Code or ID">
+                    <button class="btn primary" onclick="markQR()">Submit</button>
+                </div>
+            </section>
+
+            <section class="card records-card">
+                <div class="records-header">
+                    <h2>Attendance Records</h2>
+                    <button class="btn" onclick="loadAttendance()">Refresh</button>
+                </div>
+                <div class="table-wrap">
+                    <table id="attendanceTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Student</th>
+                                <th>Time IN</th>
+                                <th>Time OUT</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <!-- Setup modal -->
+    <div id="setupModal" class="modal" aria-hidden="true">
+        <div class="modal-content">
+            <h2>Initial setup</h2>
+            <p>Register the first user by providing details and a profile image.</p>
+            <form id="setupForm">
+                <div class="setup-row">
+                    <input name="name" type="text" placeholder="Student name" required>
+                    <input name="roll_number" type="text" placeholder="Roll number" required>
+                </div>
+                <div class="setup-row">
+                    <input name="dob" type="date" placeholder="Date of birth" required>
+                    <input name="class" type="text" placeholder="Class" required>
+                </div>
+                <div class="setup-row">
+                    <input name="section" type="text" placeholder="Section" required>
+                    <input name="college" type="text" placeholder="College name" required>
+                </div>
+                <div class="setup-row">
+                    <label style="color:var(--muted);font-size:13px">Profile image</label>
+                    <input name="image" type="file" accept="image/*" required>
+                </div>
+                <div class="setup-actions">
+                    <button type="submit" class="btn primary">Finish setup</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- QR Codes Section -->
+    {% if students %}
+    <section class="card qr-codes-card">
+        <h2>Student QR Codes</h2>
+        <div class="qr-codes-grid">
+            {% for student in students %}
+            <div class="qr-code-item">
+                <img src="data:image/png;base64,{{ student.qr_code }}" alt="QR Code for {{ student.name }}">
+                <h3>{{ student.name }}</h3>
+                <div class="student-details">
+                    {% if student.roll_number %}<div>Roll: {{ student.roll_number }}</div>{% endif %}
+                    {% if student.class %}<div>Class: {{ student.class }} {{ student.section }}</div>{% endif %}
+                </div>
+                <div class="qr-actions">
+                    <button class="btn outline" onclick="downloadQR(this, '{{ student.name }}', '{{ student.qr_code }}')">Download</button>
+                    <button class="btn primary" onclick="printQR(this)">Print</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Login modal -->
+    <div id="loginModal" class="modal" aria-hidden="true">
+        <div class="modal-content">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+                <h2 style="margin:0">Admin Login</h2>
+                <button class="btn" onclick="hideLoginModal()" style="padding:4px 8px">&times;</button>
+            </div>
+            <p>Enter admin PIN to sign in.</p>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <input id="adminPinInput" type="password" placeholder="PIN" autocomplete="off" />
+                <button class="btn primary" id="submitPin">Sign in</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loader" class="loader" style="display:none;"></div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+    <!-- QR code utilities -->
+    <script>
+    function downloadQR(btn, name, qrData) {
+        const link = document.createElement('a');
+        link.download = `qr_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.png`;
+        link.href = `data:image/png;base64,${qrData}`;
+        link.click();
+    }
+
+    function printQR(btn) {
+        const item = btn.closest('.qr-code-item');
+        const img = item.querySelector('img');
+        const name = item.querySelector('h3').textContent;
+        const details = item.querySelector('.student-details').innerHTML;
+        const win = window.open('', '_blank');
+        win.document.write(`
+            <html><head><title>Print QR - ${name}</title>
+            <style>
+                body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+                .print-wrap { text-align: center; padding: 20px; }
+                img { width: 300px; height: 300px; }
+                h2 { font-family: system-ui, sans-serif; color: #333; margin: 12px 0; }
+                .details { font-family: system-ui, sans-serif; color: #666; font-size: 14px; }
+                @media print {
+                    @page { margin: 0; }
+                    body { margin: 1cm; }
+                }
+            </style>
+            </head><body>
+                <div class="print-wrap">
+                    <img src="${img.src}" />
+                    <h2>${name}</h2>
+                    <div class="details">${details}</div>
+                </div>
+                <script>window.onload = () => window.print();</script>
+            </body></html>
+        `);
+    }
+
+    // Show loader on page navigation
+    window.addEventListener('beforeunload', function() {
+        document.getElementById('loader').style.display = 'block';
+    });
+    </script>
+</body>
+</html>

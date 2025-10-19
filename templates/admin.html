@@ -1,0 +1,142 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin - SmartTrack</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <style>
+    .students-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .student-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .student-card img {
+      width: 200px;
+      height: 200px;
+      margin: 12px 0;
+      background: white;
+      padding: 8px;
+      border-radius: 8px;
+    }
+    .student-card h3 {
+      margin: 0 0 8px;
+    }
+    .student-info {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 4px 0;
+    }
+    .qr-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .qr-actions .btn {
+      font-size: 13px;
+      padding: 6px 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>Admin</h1>
+      <p class="subtitle">Manage Students</p>
+    </header>
+    
+    <main>
+      <section class="card" style="max-width:700px;margin:auto">
+        <h2>Add New Student</h2>
+        <form id="addStudentForm" method="post" enctype="multipart/form-data" action="/admin/add_student">
+          <div class="setup-row"><input name="name" placeholder="Student name" required></div>
+          <div class="setup-row"><input name="roll_number" placeholder="Roll number"></div>
+          <div class="setup-row"><input name="dob" type="date"></div>
+          <div class="setup-row"><input name="class" placeholder="Class"><input name="section" placeholder="Section"></div>
+          <div class="setup-row"><input name="college" placeholder="College name"></div>
+          <div class="setup-row"><input name="parent_phone" placeholder="Parent Phone Number"></div>
+          <div class="setup-row"><input name="image" type="file" accept="image/*" required></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn primary" type="submit">Add student</button></div>
+        </form>
+      </section>
+
+      <section class="students-grid">
+        {% for student in students %}
+        <div class="student-card">
+          <h3>{{ student.name }}</h3>
+          <div class="student-info">Roll no: {{ student.roll_number }}</div>
+          <div class="student-info">{{ student.class }} {{ student.section }}</div>
+          <div class="student-info">{{ student.college }}</div>
+          <img src="data:image/png;base64,{{ student.qr_code }}" alt="QR Code for {{ student.name }}">
+          <div class="qr-actions">
+            <button class="btn outline" onclick="downloadQR(this, '{{ student.name }}', '{{ student.qr_code }}')">Download QR</button>
+            <button class="btn primary" onclick="printQR(this)">Print QR</button>
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+    </main>
+  </div>
+
+  <script>
+  // Add student form handler
+  document.getElementById('addStudentForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try {
+      const res = await fetch('/admin/add_student',{ method:'POST', body: f });
+      const data = await res.json();
+      alert(data.message || 'OK');
+      if(res.ok) location.reload(); // refresh to show new student
+    } catch(err) {
+      alert('Failed to add student');
+    }
+  });
+
+  // QR code actions
+  function downloadQR(btn, name, qrData) {
+    const link = document.createElement('a');
+    link.download = `qr_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.png`;
+    link.href = `data:image/png;base64,${qrData}`;
+    link.click();
+  }
+
+  function printQR(btn) {
+    const card = btn.closest('.student-card');
+    const img = card.querySelector('img');
+    const name = card.querySelector('h3').textContent;
+    const win = window.open('', '_blank');
+    win.document.write(`
+      <html><head><title>Print QR - ${name}</title>
+      <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .print-wrap { text-align: center; }
+        img { width: 300px; height: 300px; }
+        h2 { font-family: system-ui, sans-serif; color: #333; }
+        @media print {
+          @page { margin: 0; }
+          body { margin: 1cm; }
+        }
+      </style>
+      </head><body>
+        <div class="print-wrap">
+          <img src="${img.src}" />
+          <h2>${name}</h2>
+        </div>
+        <script>window.onload = () => window.print();</script>
+      </body></html>
+    `);
+  }
+  </script>
+</body>
+</html>

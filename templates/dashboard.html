@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Attendance Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <style>
+        .dashboard-summary { display: flex; gap: 32px; margin-bottom: 32px; }
+        .summary-card { background: var(--card); padding: 24px; border-radius: 12px; text-align: center; min-width: 120px; }
+        .summary-card h2 { margin: 0 0 8px; font-size: 32px; }
+        .summary-card p { margin: 0; color: var(--muted); font-size: 16px; }
+        .dashboard-graph { max-width: 500px; margin: 0 auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Attendance Dashboard</h1>
+        <div class="dashboard-summary">
+            <div class="summary-card">
+                <h2>{{ stats.present }}</h2>
+                <p>Present</p>
+            </div>
+            <div class="summary-card">
+                <h2>{{ stats.absent }}</h2>
+                <p>Absent</p>
+            </div>
+            <div class="summary-card">
+                <h2>{{ stats.late }}</h2>
+                <p>Latecomers</p>
+            </div>
+            <div class="summary-card">
+                <h2>{{ stats.total }}</h2>
+                <p>Total Students</p>
+            </div>
+        </div>
+        <div class="dashboard-graph">
+            <canvas id="attendanceChart"></canvas>
+        </div>
+        <div class="dashboard-graph" style="margin-top:32px;">
+            <canvas id="attendanceBar"></canvas>
+        </div>
+    </div>
+    <script>
+    var present = {{ stats.present }};
+    var absent = {{ stats.absent }};
+    var late = {{ stats.late }};
+    const ctx = document.getElementById('attendanceChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Present', 'Absent', 'Latecomers'],
+            datasets: [{
+                data: [present, absent, late],
+                backgroundColor: ['#06b6d4', '#7c3aed', '#f59e42'],
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+    // Bar chart
+    const barCtx = document.getElementById('attendanceBar').getContext('2d');
+    new Chart(barCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Present', 'Absent', 'Latecomers'],
+            datasets: [{
+                label: 'Attendance',
+                data: [present, absent, late],
+                backgroundColor: ['#06b6d4', '#7c3aed', '#f59e42'],
+                borderRadius: 8,
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+    </script>
+</body>
+</html>
